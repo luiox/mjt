@@ -183,7 +183,7 @@ libjbc.lib(code_dom.cpp.obj) : error LNK2019: 无法解析的外部符号 __imp_
 
 - 现状：`mjt-py/src/pysdk_facade.hpp:114 class FacadeSession`，`:121 std::unique_ptr<mjbase::model::ResourceContainer> container`，自管树缓存 / 脏纪律 / uid / rename token；`pysdk_facade.cpp` 内 `container` 直接引用 **54 处**（另有 `bind_facade.cpp` / `pysdk_jasm.cpp` 写点）；SDK 侧**没有** revision / dry_run / undo / redo / savepoint / ledger（`docs/audit/pysdk-coverage.md` §4.2 / §5 明确这是 MCP 收敛硬前置）。
 - 动作：让 `FacadeSession` 换持同一 `Session`/`EditEngine`（W2 的单入口），写边界统一走 `apply(EditCommand, …)`；删 SDK 自管脏纪律与重复事务代码；`StaleRefError`（fail-closed）与 `mjt_util.py` 契约保持。
-- 验收：`xmake f --with_pysdk=y --with_tests=y`、`xmake -r mjt_pysdk_unittest`、`xmake run mjt_pysdk_unittest --gtest_brief=1`、`pysdk_selftest.py` 25 阶段；需 Python 3.14 + pybind11 环境（`MJT_PYTHON_HOME` / `MORPHER_PYBIND11_ROOT`），CI 目前**不构建** `mjt.pyd`（`.github/workflows/ci.yml` 只有 `--with_tests=y` 两个 job）。
+- 验收：`xmake f --with_pysdk=y --with_tests=y`、`xmake -r mjt_pysdk_unittest`、`xmake run mjt_pysdk_unittest --gtest_brief=1`、`pysdk_selftest.py` 25 阶段；需 Python 3.14 + pybind11 环境（`MJT_PYTHON_HOME` / `MJT_PYBIND11_ROOT`），CI 目前**不构建** `mjt.pyd`（`.github/workflows/ci.yml` 只有 `--with_tests=y` 两个 job）。
 - 同时按 RFC 0001 §8 处理「同版本删除旧工具名」：外部 11 个粗工具已就位，删的是内部旧分支名与 SDK 侧遗留入口，不设别名期。
 
 ### 5.4 W5 — 契约、文档与测试收尾
