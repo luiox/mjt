@@ -38,30 +38,14 @@ One target per `xmake build` invocation.
 
 ## Dependencies
 
-External packages are pulled straight from `luiox-repo` (see `xmake.lua`). Do not vendor
-copies into the repository and do not add phony shim targets. Nested `libca` requirements
-must stay pinned to the same `LUIOX_LIBCA_VERSION`.
+External packages come from `luiox-repo` (see `xmake.lua`); `gtest`, `zlib`, `nlohmann_json` and `sqlite3` come from xrepo. Do not vendor copies into the repository and do not add phony shim targets.
 
-Bumping `libca` means changing the single `LUIOX_LIBCA_VERSION` constant in `xmake.lua`,
-after checking that the nested `add_requireconfs` paths still match the new package layout.
-
-## The `mbase/` fork
-
-`mbase/` is an open-source fork of the `mbase` layer of the morpher monorepo, and it
-is the only actively maintained surface of the legacy (libjbytecode-based) stack.
-For external contributions touching `mbase/`:
-
-- Bug fixes are accepted and land here first.
-- Functional additions are rejected — the legacy stack gains no new features.
-- Structural changes should be proposed upstream, against the morpher `mjbase` rewrite.
-
-Full governance (one-way fix flow, sync procedure, end-of-life plan) lives in the
-“mbase 分叉治理” section of [AGENTS.md](AGENTS.md).
+The package entries declare their nested `libca` requirement with the same module set this repository uses, and `LUIOX_LIBCA_VERSION` in `xmake.lua` decides the version for the whole dependency graph. Bumping `libca` means changing that constant to a version that already has an entry in `luiox-repo`. Add `add_requireconfs` only when an entry drifts and a second `libca` instance shows up in the link line.
 
 ## Commits
 
 Conventional prefixes, scoped: `feat(crypto): …`, `fix(decompiler): …`, `docs(mcp): …`,
-`refactor(mbase): …`, `chore: …`.
+`refactor(workspace): …`, `chore: …`.
 
 Check `git status` before committing; test artefacts and scratch files must not be
 committed.
