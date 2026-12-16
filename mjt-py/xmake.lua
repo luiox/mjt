@@ -54,10 +54,8 @@ if has_config("with_pysdk") then
 
         add_packages("mjbase")
         -- 包面全部经 mjbase public 包传导（libjbc/libjzip/libca/libjhasm/...
-        -- 与 mjbase 同版本）：本仓内联 libjbc 包是旧组件版（libjstr 0.0.1 缺
-        -- MUtf8StringRef 双参构造），显式 add_packages 会把旧 lib dir 排进
-        -- 链接序，与 mjbase 包的 0.0.2 撞版本（LNK2019 实证）。消费方式与
-        -- mjt-mcp binary 同款：只挂 deps + 显式闭包。
+        -- 与 mjbase 同版本）。消费方式与 mjt-mcp binary 同款：只挂 deps +
+        -- 显式闭包，不单独 add_packages("libjbc")。
         -- 例外：libdex 不在 mjbase 传导面——workspace 源（本 target 直编
         -- mjt/workspace/**.cpp 含 dex 域）需要其头路径与 /utf-8 旗标，显式
         -- 挂包；链接经下方闭包的 libsmali/libdex 消费序对。
