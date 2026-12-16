@@ -424,6 +424,9 @@ void bindFacade(py::module_& m)
                 for (const auto& i : v) out.append(py::make_tuple(i.entry, i.detail));
                 return out;
             };
+            out["frame_not_ok"]         = rep.frameNotOk;
+            out["frame_skipped"]        = rep.frameSkipped;
+            out["frame_not_ok_details"] = toList(rep.frameNotOkDetails);
             out["mismatch_details"]  = toList(rep.mismatchDetails);
             out["malformed_details"] = toList(rep.malformedDetails);
             out["dep_missing_details"] = toList(rep.depMissingDetails);
@@ -434,11 +437,10 @@ void bindFacade(py::module_& m)
         "Args:\n"
         "    h: 容器句柄。\n"
         "Returns:\n"
-        "    {match, mismatch, malformed, dep_missing, non_class} 计数 +\n"
-        "    {mismatch_details, malformed_details, dep_missing_details} 明细\n"
-        "    [(entry, detail)]。口径：逐 class 条目解析（malformed）、entry 路径\n"
-        "    与 this_class 声明比对（mismatch）、常量池引用的容器外非 JDK 类清点\n"
-        "    （dep_missing）；只读不改动。");
+        "    {match, mismatch, malformed, dep_missing, non_class, frame_not_ok, frame_skipped} 计数。\n"
+        "    {mismatch_details, malformed_details, dep_missing_details, frame_not_ok_details} 明细，每项 (entry, detail)。\n"
+        "    口径：逐 class 条目解析（malformed）、entry 路径与 this_class 声明比对（mismatch）、常量池引用的容器外非 JDK 类清点（dep_missing）、逐方法帧数据流与既有 StackMapTable 对拍（frame_not_ok）；只读不改动。\n"
+        "    jsr/ret 传统形态的帧对拍显式跳过并计入 frame_skipped。");
     m.def(
         "sanitize_lvt",
         [](ca::u64 h) {

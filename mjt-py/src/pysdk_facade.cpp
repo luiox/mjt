@@ -26,6 +26,7 @@
 #include "mjbase/jasm/classfile_utf8.hpp"
 
 #include <jbc/analysis/domain.hpp>
+#include <jbc/analysis/smt_read.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -2515,6 +2516,126 @@ bool isJdkType(const std::string& name)
            name.rfind("org/omg/", 0) == 0;
 }
 
+/// 帧门槽级相容判定（读↔算对拍口径，形状档算侧对 SMT 精确声明侧）。
+/// - Top 任一侧或算侧 Bottom 即相容：未知槽与合并降级槽都不比，形状格的 Top 表示不关心，Bottom 是合并冲突的降级产物。
+/// - 引用族（Ref/Null/UninitThis/Uninitialized）两侧同族即相容：形状档把 Null 与未初始化实例折叠为 Ref，名字与产生方 pc 缺席是口径不是缺陷。
+/// - 其余尺寸类（Int/Float/Long/Double/ReturnAddress）按种类精确相等。
+/// - 跨尺寸类（如 int 槽对上引用槽）仍是结构不一致，照报。
+bool frameSlotCompatible(const jan::VType& computed, const jan::VType& smt)
+{
+    using K = jan::VKind;
+    if (computed.k == K::Top || smt.k == K::Top || computed.k == K::Bottom) return true;
+    const auto refFamily = [](K k) {
+        return k == K::Ref || k == K::Null || k == K::UninitThis || k == K::Uninitialized;
+    };
+    if (refFamily(computed.k) && refFamily(smt.k)) return true;
+    return computed.k == smt.k;
+}
+
+/// 帧一致性门（单类）：逐方法 BestEffort 档帧数据流加既有 StackMapTable 读↔算对拍。
+/// 不用 Strict 档：Strict 档的精确合并需要能查类层次的 ITypeResolver 求引用公共父类，门内只有不查类层次的 ShapeResolver。
+/// Strict 档逐边合并比真 verifier 严，合法代码可能被按 type conflict 误报。
+/// BestEffort 把引用合并退化成通用引用、尺寸类冲突降级为 Bottom 后继续，都不算失败。
+/// 结构性失败（汇合点栈深不一致、栈下溢）在两个档位下同样全量暴露。
+/// 精确类型一致性交给 SMT 对拍与真 verifier。
+/// v<50 没有 StackMapTable 定义，只跑数据流。
+/// jsr/ret 传统形态显式跳过：子程序多调用点是合法遗留形态，精确档按显式拒绝处理会误报。
+/// 方法级结论：返回 not-ok 描述（已带方法名），全部通过返回空。
+/// 跳过的方法数累加到 skipped（jsr/ret 传统形态）。
+std::vector<std::string> frameGateOfClass(ir::ClassSession& session, ca::usize& skipped)
+{
+    std::vector<std::string> problems;
+    auto&                    unit = session.unit();
+    auto&                    sp   = unit.symbols();
+    jan::ShapeResolver       resolver;
+    for (auto& mu : unit.methods) {
+        if (!mu.code) continue;   // abstract/native：无方法体不检
+        auto& cu = *mu.code;
+        const std::string mname(sp.str(mu.name));
+        jan::MethodSig sig;
+        sig.isStatic  = (mu.access & kAccStatic) != 0;
+        sig.desc      = sp.str(mu.desc);
+        sig.name      = sp.str(mu.name);
+        sig.thisClass = sp.str(unit.thisClass);
+        jan::FrameEngine engine(session.backing().cp, resolver, jan::FramePolicy::BestEffort);
+        std::vector<jan::FrameAt> frames;
+        const auto sum = engine.compute(cu, sig, frames);
+        if (!sum.ok) {
+            if (sum.fail == jan::FrameSummary::Fail::Subroutine) {   // jsr 遗留形态
+                ++skipped;
+                continue;
+            }
+            const ir::Insn* at = sum.failAt == ir::kNoInsn
+                                     ? nullptr
+                                     : cu.dom.peek(sum.failAt);
+            problems.push_back(mname + ": frame dataflow " + jan::to_string(sum.fail)
+                               + (at != nullptr ? " @pc " + std::to_string(at->srcPc)
+                                                : ""));
+            continue;
+        }
+        if (sum.hasSubroutine) {   // RET 存在但数据流可算：SMT 语义面跳过对拍
+            ++skipped;
+            continue;
+        }
+        // SMT 读↔算对拍（v>=50；属性缺席 = 无控制流目标，合法缺席）。
+        auto rd = jan::readFramesFromSmt(session, cu);
+        if (rd.is_err()) {
+            problems.push_back(mname + ": smt read " + jan::to_string(rd.unwrap_err()));
+            continue;
+        }
+        const auto& views = rd.unwrap();
+        if (views.empty()) continue;
+        // 计算帧的 pc 索引（srcPc → order 下标；帧与 order 同序对齐）。
+        std::unordered_map<ca::u32, ca::usize> idxOf;
+        const auto&                            order = cu.dom.order();
+        idxOf.reserve(order.size() * 2);
+        for (ca::usize i = 0; i < order.size(); ++i) {
+            const ir::Insn* in = cu.dom.peek(order[i]);
+            if (in != nullptr) idxOf.emplace(in->srcPc, i);
+        }
+        for (const auto& v : views) {
+            const auto it = idxOf.find(v.pc);
+            if (it == idxOf.end()) {
+                problems.push_back(mname + ": smt target pc " + std::to_string(v.pc)
+                                   + " not on live insn");
+                continue;
+            }
+            const jan::FrameAt& got = frames[it->second];
+            if (!got.reachable) continue;   // 不可达目标的帧 verifier 忽略
+            if (got.stack.size() != v.frame.stack.size()) {
+                problems.push_back(mname + ": stack depth @pc " + std::to_string(v.pc)
+                                   + " code=" + std::to_string(got.stack.size()) + " smt="
+                                   + std::to_string(v.frame.stack.size()));
+                continue;
+            }
+            bool slotBad = false;
+            std::string slotDesc;
+            auto markBad = [&](std::string_view where, ca::usize idx,
+                               const jan::VType& c, const jan::VType& sv) {
+                if (slotBad) return;
+                slotBad  = true;
+                slotDesc = std::string(where) + "[" + std::to_string(idx) + "] code="
+                         + std::to_string(static_cast<int>(c.k)) + " smt="
+                         + std::to_string(static_cast<int>(sv.k));
+            };
+            for (ca::usize i = 0; i < got.stack.size() && !slotBad; ++i) {
+                if (!frameSlotCompatible(got.stack[i], v.frame.stack[i]))
+                    markBad("stack", i, got.stack[i], v.frame.stack[i]);
+            }
+            const ca::usize nL = std::min(got.locals.size(), v.frame.locals.size());
+            for (ca::usize i = 0; i < nL && !slotBad; ++i) {
+                if (!frameSlotCompatible(got.locals[i], v.frame.locals[i]))
+                    markBad("locals", i, got.locals[i], v.frame.locals[i]);
+            }
+            if (slotBad) {
+                problems.push_back(mname + ": frame shape mismatch @pc "
+                                   + std::to_string(v.pc) + " " + slotDesc);
+            }
+        }
+    }
+    return problems;
+}
+
 }   // namespace
 
 ContainerVerifyReport facadeVerifyContainer(FacadeSession& s)
@@ -2559,6 +2680,25 @@ ContainerVerifyReport facadeVerifyContainer(FacadeSession& s)
             ++rep.malformed;
             rep.malformedDetails.push_back({uri, e.what()});
             return;
+        }
+
+        // 帧一致性门：逐方法帧数据流加 SMT 对拍。
+        // 坏帧类进 frame_not_ok 明细，不阻塞其余体检项。
+        try {
+            ca::usize frameSkips = 0;
+            auto frameProblems   = frameGateOfClass(*session, frameSkips);
+            rep.frameSkipped += frameSkips;
+            if (!frameProblems.empty()) {
+                ++rep.frameNotOk;
+                for (const auto& p : frameProblems) {
+                    rep.frameNotOkDetails.push_back({uri, p});
+                }
+            }
+        }
+        catch (const std::exception& e) {
+            // 门自身异常按 not-ok 计（防御：不吞）。
+            ++rep.frameNotOk;
+            rep.frameNotOkDetails.push_back({uri, std::string("frame gate: ") + e.what()});
         }
 
         // entry 路径 ↔ this_class 比对（oracle entry-probe 同款口径）。

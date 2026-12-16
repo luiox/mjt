@@ -22,7 +22,7 @@ if has_config("with_pysdk") then
     pyHome = pyHome:gsub("\\", "/")
     local pybind11Root = get_config("pybind11_root")
     if pybind11Root == nil or pybind11Root == "" then
-        pybind11Root = os.getenv("MORPHER_PYBIND11_ROOT") or "D:/sdk/cpp/pybind11-3.1.0"
+        pybind11Root = os.getenv("MJT_PYBIND11_ROOT") or "D:/sdk/cpp/pybind11-3.1.0"
     end
     -- mjt shared 反编译执行器（shared/decompiler.hpp 的 include 根）。
     local mjtSharedSrc = path.join(os.scriptdir(), "..", "mjt", "src")

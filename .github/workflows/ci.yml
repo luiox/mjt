@@ -122,12 +122,12 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: Fetch pybind11 (header-only, MORPHER_PYBIND11_ROOT)
+      - name: Fetch pybind11 (header-only, MJT_PYBIND11_ROOT)
         shell: bash
         run: |
           curl -sL https://github.com/pybind/pybind11/archive/refs/tags/v3.1.0.tar.gz -o pybind11.tgz
           tar -xzf pybind11.tgz
-          echo "MORPHER_PYBIND11_ROOT=$GITHUB_WORKSPACE/pybind11-3.1.0" >> "$GITHUB_ENV"
+          echo "MJT_PYBIND11_ROOT=$GITHUB_WORKSPACE/pybind11-3.1.0" >> "$GITHUB_ENV"
 
       - name: Setup xmake
         uses: xmake-io/github-action-setup-xmake@v1
