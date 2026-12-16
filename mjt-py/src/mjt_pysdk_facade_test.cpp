@@ -940,6 +940,81 @@ TEST(FacadeContainer, VerifyContainerCountsMismatchMalformedDeps)
     FacadeRegistry::instance().close(h);
 }
 
+TEST(FacadeContainer, VerifyContainerFrameGateFlagsMergeDepthMismatch)
+{
+    namespace ir  = jbc::ir;
+    namespace jb  = jbc::core;
+    // 汇合点入边栈深不一致形态：同一 join 有两条入边，goto 侧带 int、条件跳转侧空栈。
+    // 真 verifier 语义下必须在 join 处拒绝，不许静默选深侧后带病写出。
+    // 帧门须把该类计入 frame_not_ok 并给出方法级明细。
+    //   0: aconst_null; 1: ifnull -> join; 4: iconst_1; 5: goto -> join;
+    //   join: nop; return
+    ir::NewClassSeed seed;
+    seed.access    = 0x0021;   // PUBLIC|SUPER
+    seed.thisName  = "me/demo/FrameProbe";
+    seed.superName = "java/lang/Object";
+    auto made      = ir::makeSession(seed);
+    ASSERT_TRUE(made.is_ok());
+    auto session = std::move(made).unwrap();
+    ir::MethodSeed mseed;
+    mseed.name      = "probe";
+    mseed.desc      = "()V";
+    mseed.access    = 0x0009;   // PUBLIC|STATIC
+    mseed.withCode  = true;
+    mseed.maxStack  = 1;
+    mseed.maxLocals = 0;
+    auto added      = session->addMethod(mseed);
+    ASSERT_TRUE(added.is_ok());
+    ASSERT_TRUE(ir::promoteMethod(*session, added.unwrap()).is_ok());
+    auto& dom = session->unit().method(added.unwrap())->code->dom;
+
+    auto mk = [](jb::Op op) {
+        ir::Insn in;
+        in.op    = op;
+        in.srcPc = ir::kNoPc;
+        return in;
+    };
+    // 前向分支（目标指令 append 期未落位）：受控延后绑定构建态，全落位后收尾。
+    dom.beginDeferredTargets();
+    auto put = [&](ir::Insn in) {
+        const auto r = dom.append(std::move(in));
+        EXPECT_TRUE(r.is_ok());
+        return r.is_ok() ? r.unwrap() : ir::InsnId{};
+    };
+    const auto ifn  = put(mk(jb::Op::ACONST_NULL)), acond = put(mk(jb::Op::IFNULL));
+    put(mk(jb::Op::ICONST_1));
+    const auto gjmp = put(mk(jb::Op::GOTO));
+    const auto join = put(mk(jb::Op::NOP));
+    put(mk(jb::Op::RETURN));
+    auto lab = dom.createLabel(join);
+    ASSERT_TRUE(lab.is_ok());
+    dom.get(acond).unwrap()->target = lab.unwrap();
+    dom.get(gjmp).unwrap()->target  = lab.unwrap();
+    ASSERT_TRUE(dom.endDeferredTargets().is_ok());
+    ASSERT_TRUE(ir::lowerMethod(*session, added.unwrap()).is_ok());
+    const auto written = jb::writeClass(session->backing());
+    ASSERT_TRUE(written.is_ok());
+    const auto bytes = std::move(written).unwrap();
+    ASSERT_FALSE(bytes.empty());
+
+    const auto h = openDemo("mjt_facade_frame.jar");
+    auto&      s = FacadeRegistry::instance().get(h);
+    {
+        // 基线：合成 demo jar 帧门全绿。
+        const auto rep = facadeVerifyContainer(s);
+        EXPECT_EQ(rep.frameNotOk, std::size_t{0});
+        EXPECT_TRUE(rep.frameNotOkDetails.empty());
+    }
+    facadeAddEntry(s, "me/demo/FrameProbe.class", bytes);
+    const auto rep = facadeVerifyContainer(s);
+    EXPECT_EQ(rep.frameNotOk, std::size_t{1});
+    ASSERT_EQ(rep.frameNotOkDetails.size(), std::size_t{1});
+    EXPECT_EQ(rep.frameNotOkDetails[0].entry, "me/demo/FrameProbe.class");
+    EXPECT_NE(rep.frameNotOkDetails[0].detail.find("probe"), std::string::npos);
+    EXPECT_NE(rep.frameNotOkDetails[0].detail.find("frame dataflow"), std::string::npos);
+    FacadeRegistry::instance().close(h);
+}
+
 TEST(FacadeTree, SanitizeLvtDropsUnlinkedAndRoundtrips)
 {
     namespace ir  = jbc::ir;
