@@ -3,7 +3,7 @@
 `mjt` 是 JVM 字节码工具单仓：`mjt/` 是产品线（MCP 服务器），`mjt-py/` 是嵌入
 Python SDK 组件（`--with_pysdk` 门控），`test_helper/` 是共享测试层。字节码基座
 是 mjbase（独立仓，luiox-repo 包词条消费，见「mjbase 基座」）。无仓内共享层：外部
-依赖经 luiox-repo 中心包仓直连（libjbc 走项目内联包定义）。
+依赖经 luiox-repo 中心包仓直连。
 
 ## 命令
 
@@ -18,12 +18,7 @@ xmake run <target> --gtest_brief=1
 `--with_tests=y`）、`mjt_pysdk_unittest`（需 `--with_pysdk=y` 与
 `--with_tests=y`）。
 
-外部依赖只有 luiox-repo 中心包仓直连包（libca / libmcp / libjstr /
-libjzip / libgarena / libjclassfile / libjstd / libjdk_finder /
-libjhasm + xrepo 的 gtest / zlib / nlohmann_json；
-libjbc 走项目内联包定义，git 直连 + commit 锁），不引入仓内副本、不做 phony
-垫片；各包嵌套的 libca 必须用 `add_requireconfs` 钉回同一 `LUIOX_LIBCA_VERSION`。
-libjbytecode / libjblw 已全退役（B7 摘 libjblw，B8 8.7 摘 libjbytecode）。
+外部依赖只有 luiox-repo 中心包仓直连包（libca / libmcp / libjstr / libjzip / libjclassfile / libjbc / libdex / libjstd / libjdk_finder / libjhasm），另有 xrepo 的 gtest / zlib / nlohmann_json / sqlite3。libgarena 不单独钉版本，随 mjbase 包词条传入。不引入仓内副本、不做 phony 垫片。各包词条里声明的 libca 依赖和本仓用同一套 modules 超集，版本由本仓顶层的 `LUIOX_LIBCA_VERSION` 决定；以后词条和这里不一致、出现第二个 libca 实例时，再按路径补 `add_requireconfs`。libjbytecode / libjblw 已全退役。
 
 ## 约定
 
@@ -48,7 +43,7 @@ libjbytecode / libjblw 已全退役（B7 摘 libjblw，B8 8.7 摘 libjbytecode�
 
 字节码基座是 **mjbase**（独立仓），本仓经 luiox-repo 包词条消费
 （`add_requires("mjbase 0.0.31")`，git 直连 + commit 锁；0.0.7 起含
-analysis_db/sqlite3 面；0.0.31 门控 libjbc>=0.4.22，本仓统一 0.4.27
+analysis_db/sqlite3 面；0.0.31 门控 libjbc>=0.4.22，本仓统一 0.4.29
 单实例）：
 
 - **依赖对齐**：包词条按 mjbase 源仓根 require 清单声明依赖；本仓根的

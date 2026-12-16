@@ -26,7 +26,7 @@ xmake f -p windows          # use -p linux on Linux
 xmake build mjt-mcp
 ```
 
-Dependencies are pulled directly from[luiox-repo](https://github.com/luiox/luiox-repo): libca, libmcp, libjstr,libjzip, libgarena, libjclassfile, libjstd, libjdk_finder,libjhasm; zlib / nlohmann_json come from[xrepo](https://xmake.io). libjbc is defined as an in-repo inline package(git direct with a pinned commit, at or above the floor mjbase requires). The bytecode foundation itself is mjbase, pulled directly from luiox-repo (`add_requires("mjbase 0.0.22")`, pinned to an upstream main commit).
+Dependencies are pulled directly from[luiox-repo](https://github.com/luiox/luiox-repo): libca, libmcp, libjstr,libjzip, libgarena, libjclassfile, libjstd, libjdk_finder,libjhasm; zlib / nlohmann_json come from[xrepo](https://xmake.io). libjbc is pulled from luiox-repo as well. The bytecode foundation itself is mjbase, pulled directly from luiox-repo (`add_requires("mjbase 0.0.22")`, pinned to an upstream main commit).
 
 ### Tests
 
@@ -164,9 +164,7 @@ mjt-py/src/      embedded Python SDK (mjt --script embedded interpreter and
                  the mjt.pyd pybind11 binding; gated by --with_pysdk)
 unittest/        suites for the packaged libraries (libjhasm, libjdk_finder)
 test_helper/     test scaffolding (gtest integration, artifact path resolution)
-xmake/           build switches, inline libjbc package definition, embedded
-                 libca rules, Windows manifest rule, package repository
-                 overrides
+xmake/           build switches, embedded libca rules, Windows manifest rule
 ```
 
 The shared layer lives outside the repo: the mjbase source tree (sibling directory dependency) plus the luiox-repo packages. `mjt` is the product line;`mjt-py` is an optional SDK component.

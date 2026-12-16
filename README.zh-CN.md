@@ -32,8 +32,7 @@ xmake build mjt-mcp
 依赖经 [luiox-repo](https://github.com/luiox/luiox-repo) 直连拉取：libca、libmcp、
 libjstr、libjzip、libgarena、libjclassfile、libjstd、
 libjdk_finder、libjhasm；zlib / nlohmann_json 走
-[xrepo](https://xmake.io)。libjbc 走项目内联包定义（git 直连 + commit 锁，≥
-mjbase 门控下界）。字节码基座本体是 mjbase，经 luiox-repo 直连包消费
+[xrepo](https://xmake.io)。libjbc 同样来自 luiox-repo。字节码基座本体是 mjbase，经 luiox-repo 直连包消费
 （`add_requires("mjbase 0.0.22")`，包词条钉上游 main commit）。
 
 ### 测试
@@ -228,8 +227,7 @@ mjt-py/src/      嵌入式 Python SDK（mjt --script 嵌入解释器与 mjt.pyd
                  pybind11 binding；--with_pysdk 门控）
 unittest/        已包化各库的单测（libjhasm、libjdk_finder）
 test_helper/     测试脚手架（gtest 集成、产物路径解析）
-xmake/           构建开关、libjbc 内联包定义、libca 规则内嵌、Windows manifest
-                 规则、包仓覆盖
+xmake/           构建开关、libca 规则内嵌、Windows manifest 规则
 ```
 
 共享层在仓外：mjbase 源码树（兄弟目录依赖）与 luiox-repo 各包。`mjt` 是产品线，
