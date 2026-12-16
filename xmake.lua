@@ -133,15 +133,11 @@ add_requires("libmcp 0.1.0")
 add_requires("libjstr 0.0.4")
 add_requires("libjzip 0.0.5")
 add_requires("libjclassfile 0.0.2")
--- libjbc 走项目内联包定义（git 直连 + commit 锁，≥ mjbase 门控下界 0.4.22）：
--- luiox-repo 的发布版落后于 mjbase 需要的面，且内联定义不吃 requireconfs，
--- 其嵌套 libca 由定义内的 add_deps 钉到上面的单源版本。
--- 0.4.27：0.4.26 包产物含 __imp__wassert 动态 CRT 引用（manifest 写 MT、obj
--- 却按 dllimport 引 assert），消费方 /MT 链接 mjt_mcp_unittest 报 LNK2019；
--- 0.4.27 源码级消除（code_dom.cpp 退出 assert 面）且修 StrictDomain ldc 类
--- 常量建模。mjbase 0.0.31 门控 libjbc>=0.4.22，直接抬到 0.4.27 单实例。
-includes("xmake/packages/libjbc.lua")
-add_requires("libjbc 0.4.27")
+-- libjbc 走 luiox-repo 中心词条（git 直连 + commit 锁）。此前用项目内联定义，
+-- 是为了在 on_load 补 /utf-8：公开头含 UTF-8 中文注释，GBK ACP 机器上 on_test
+-- 探针缺它装不上。中心词条现在已带这段，内联定义退役。
+-- mjbase 0.0.31 门控 libjbc>=0.4.22，本仓统一 0.4.29 单实例。
+add_requires("libjbc 0.4.29")
 -- DEX 事实层直接消费中心包仓的 libdex / libsmali；包词条锁定源码提交
 -- （luiox/luiox-repo#38 已合入 main，与其他依赖同走上面的 luiox-repo 仓）。
 add_requires("libdex 0.0.1")
@@ -149,10 +145,10 @@ add_requires("libjstd 0.0.1")
 add_requires("libjdk_finder 0.1.1")
 add_requires("libjhasm 0.3.3")
 -- 嵌套 libca 不再 requireconf 钉定：libmcp/libjstr/libjzip/libjclassfile/
--- libjstd/libjdk_finder/libjhasm 的包定义 add_deps 已自钉与本仓逐字一致的
--- modules 超集（libmcp 为 >=0.0.7 兼容下界，其余裸名走消费图版本决议），
--- requireconf 重复声明无信息量；包定义漂移（modules 或版本约束偏离本行
--- 超集）时再按路径补钉。
+-- libjbc/libdex/libjstd/libjdk_finder/libjhasm 的包定义 add_deps 已自钉与本行
+-- 逐字一致的 modules 超集（libmcp 为 >=0.0.7 兼容下界，libdex 钉 0.0.16，其余
+-- 裸名走消费图版本决议），requireconf 重复声明无信息量；包定义漂移（modules
+-- 或版本约束偏离本行超集）时再按路径补钉。
 -- i18n/resources 构建规则内嵌（.lang add_files 规则，包安装产物不带规则）。
 includes("xmake/libca_rules.lua")
 
