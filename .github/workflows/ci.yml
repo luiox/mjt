@@ -3,11 +3,8 @@
 # 范围：mjt-mcp 链路 + mjt_mcp_unittest + mjt CLI 链路（mjt / mjt_cli_unittest）；with_pysdk job 产出 mjt-mcp.exe +
 # mjt.pyd + mjt_util.py 并跑 pysdk 组件测试（嵌入解释器 selftest + --script
 # 退出码契约 + 宿主脚本冒烟）。
-# 依赖：luiox-repo git 直连包（libca/libmcp/libjstr/libjbytecode/libjzip/
-# libgarena/libjclassfile），由 CI 显式注册（root xmake.lua 不声明
-# add_repositories 到 luiox-repo 以外的远端）；gtest/zlib 走 xrepo。
-# mjbase：luiox-repo 包消费（mjbase 0.0.7 词条，git 直连 + commit 锁）；
-# 升级随包词条发版节奏。
+# 依赖：luiox-repo git 直连包（libca/libmcp/libjstr/libjzip/libjclassfile/libjbc/libdex/libjstd/libjdk_finder/libjhasm），libgarena 经 mjbase 包词条传入，版本以 root xmake.lua 为准。包仓由 CI 显式注册（root xmake.lua 不声明 add_repositories 到 luiox-repo 以外的远端）；gtest/zlib/nlohmann_json/sqlite3 走 xrepo。
+# mjbase：luiox-repo 包消费（git 直连 + commit 锁），升级随包词条发版节奏。
 
 name: CI
 
